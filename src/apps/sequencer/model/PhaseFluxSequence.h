@@ -327,7 +327,7 @@ public:
         int rotate = scaleRotate() < 0 ? projectRotate : scaleRotate();
         return RotatedScaleView(Scale::get(idx), rotate);
     }
-    void editScale(int value, bool) { setScale(rawScale() + value); }
+    void editScale(int value, bool) { setScale(Scale::step(rawScale(), value, true)); }
     void printScale(StringBuilder &str) const {
         printRouted(str, Routing::Target::Scale);
         str(scale() < 0 ? "Default" : Scale::name(scale()));

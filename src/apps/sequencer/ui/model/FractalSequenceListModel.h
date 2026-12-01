@@ -200,7 +200,7 @@ private:
         case OrnamentIntensity: _sequence->setOrnamentIntensity(_sequence->ornamentIntensity() + value * (shift ? 10 : 1)); break;
         case CaptureCadence:    _sequence->editCaptureCadence(value, shift); break;
         case CaptureFidelity:   _sequence->editCaptureFidelity(value, shift); break;
-        case Scale:             _sequence->setScale(_sequence->rawScale() + value); break;
+        case Scale:             _sequence->setScale(Scale::step(_sequence->rawScale(), value, true)); break;
         case RootNote:          _sequence->setRootNote(_sequence->rawRootNote() + value); break;
         case ScaleRotate:       _sequence->setScaleRotate(_sequence->scaleRotate() + value); break;
         case Last:              break;

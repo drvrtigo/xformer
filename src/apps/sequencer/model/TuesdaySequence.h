@@ -326,7 +326,7 @@ public:
     }
 
     void editScale(int value, bool shift) {
-        setScale(rawScale() + value);
+        setScale(Scale::step(rawScale(), value, true));
     }
 
     void printScale(StringBuilder &str) const {

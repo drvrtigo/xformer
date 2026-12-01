@@ -34,7 +34,10 @@ public:
     virtual int notesPerOctave() const = 0;
 
     static int Count;
-    static constexpr int MaxCount = 20 + CONFIG_USER_SCALE_COUNT;
+    static constexpr int LegacyBuiltinCount = 20;
+    static constexpr int MaxCount = 34 + CONFIG_USER_SCALE_COUNT;
+    // Moves through the grouped display order. allowDefault lets -1 ("Default") be a stop.
+    static int step(int index, int delta, bool allowDefault);
     static const Scale &get(int index);
     static const char *name(int index);
 

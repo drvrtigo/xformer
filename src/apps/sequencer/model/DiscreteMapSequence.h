@@ -203,7 +203,7 @@ public:
         _scaleGroup.scale = clamp(scale, -1, Scale::Count - 1) + 1;
     }
     void editScale(int value, bool shift) {
-        setScale(rawScale() + value);
+        setScale(Scale::step(rawScale(), value, true));
     }
     void printScale(StringBuilder &str) const {
         if (scale() < 0) {

@@ -136,7 +136,7 @@ void TT2IoConfigPage::editCell(int delta) {
             tt2SetCvOutputRange(track, i, ModelUtils::adjustedEnum(tt2CvOutputRange(track, i, scene), delta), scene);
             break;
         case 1:
-            tt2SetCvOutputQuantizeScale(track, i, int8_t(clamp(int(tt2CvOutputQuantizeScale(track, i, scene)) + delta, -1, Scale::Count - 1)), scene);
+            tt2SetCvOutputQuantizeScale(track, i, int8_t(Scale::step(int(tt2CvOutputQuantizeScale(track, i, scene)), delta, true)), scene);
             break;
         case 2:
             tt2SetCvOutputOffset(track, i, int16_t(clamp(int(tt2CvOutputOffset(track, i, scene)) + delta * 5, -500, 500)), scene);

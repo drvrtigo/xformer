@@ -173,7 +173,7 @@ public:
     }
 
     void editScale(int value, bool shift) {
-        setScale(scale() + value);
+        setScale(Scale::step(scale(), value, false));
     }
 
     void printScale(StringBuilder &str) const {

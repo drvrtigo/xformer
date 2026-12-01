@@ -598,9 +598,9 @@ private:
     uint8_t _resetMeasure = 0;
     union {
         uint16_t raw;
-        BitField<uint16_t, 0, 5> scale;       // scale + 1   (-1..23 -> 0..24)
-        BitField<uint16_t, 5, 4> rootNote;    // rootNote + 1 (-1..11 -> 0..12)
-        BitField<uint16_t, 9, 6> scaleRotate; // scaleRotate + 1 (-1..31 -> 0..32)
+        BitField<uint16_t, 0, 6> scale;       // scale + 1   (-1..23 -> 0..24)
+        BitField<uint16_t, 6, 4> rootNote;    // rootNote + 1 (-1..11 -> 0..12)
+        BitField<uint16_t, 10, 6> scaleRotate; // scaleRotate + 1 (-1..31 -> 0..32)
     } _scaleGroup = { 0 };
     uint8_t _edited = 0;
     uint8_t _pitchRate = 0;  // set to defaultPitchRateIndex() in clear()

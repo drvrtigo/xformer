@@ -604,9 +604,9 @@ private:
     bool _alwaysSyncPatterns;
     union {
         uint16_t raw;
-        BitField<uint16_t, 0, 5> scale;       // scale + 1   (0..23 -> 1..24)
-        BitField<uint16_t, 5, 4> rootNote;    // rootNote + 1 (0..11 -> 1..12)
-        BitField<uint16_t, 9, 6> scaleRotate; // scaleRotate + 1 (0..31 -> 1..32)
+        BitField<uint16_t, 0, 6> scale;       // scale + 1   (0..23 -> 1..24)
+        BitField<uint16_t, 6, 4> rootNote;    // rootNote + 1 (0..11 -> 1..12)
+        BitField<uint16_t, 10, 6> scaleRotate; // scaleRotate + 1 (0..31 -> 1..32)
     } _scaleGroup;
     Types::RecordMode _recordMode;
     Types::MonitorMode _monitorMode;

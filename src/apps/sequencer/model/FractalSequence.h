@@ -378,9 +378,9 @@ private:
     int8_t _trackIndex = -1;
     union {
         uint16_t raw;
-        BitField<uint16_t, 0, 5> scale;       // scale + 1
-        BitField<uint16_t, 5, 4> rootNote;    // rootNote + 1
-        BitField<uint16_t, 9, 6> scaleRotate; // scaleRotate + 1
+        BitField<uint16_t, 0, 6> scale;       // scale + 1
+        BitField<uint16_t, 6, 4> rootNote;    // rootNote + 1
+        BitField<uint16_t, 10, 6> scaleRotate; // scaleRotate + 1
     } _scaleGroup = { 0 };
     uint8_t _divisor = 12;
     uint8_t _resetMeasure = 0;

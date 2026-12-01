@@ -128,6 +128,80 @@ CASE("tick_hold_underflow_pins_at_min") {
     expectEqual(counter, 0, "should remain pinned at min");
 }
 
+// ---- Clip (advance, then restart at the edge travel began from) ----
+
+CASE("tick_clip_overflow_restarts_at_min") {
+    int counter = 7;
+    AccumulatorOps::tickClip(counter, +1, 1, 0, 7);
+    expectEqual(counter, 0, "advance past max restarts at min");
+}
+
+CASE("tick_clip_overshoot_discards_remainder") {
+    // Wrap would land on 1 (9 mod 8); Clip drops the remainder.
+    int counter = 6;
+    AccumulatorOps::tickClip(counter, +1, 3, 0, 7);
+    expectEqual(counter, 0, "overshoot restarts at min, not min+remainder");
+}
+
+CASE("tick_clip_exact_landing_on_max_is_kept") {
+    int counter = 4;
+    AccumulatorOps::tickClip(counter, +1, 3, 0, 7);
+    expectEqual(counter, 7, "landing exactly on max is valid");
+}
+
+CASE("tick_clip_step_exceeds_range_restarts_at_min") {
+    int counter = 2;
+    AccumulatorOps::tickClip(counter, +1, 7, 0, 2);
+    expectEqual(counter, 0, "huge step restarts at min");
+}
+
+CASE("tick_clip_bipolar_overflow_restarts_at_neg_lim") {
+    int counter = 4;
+    AccumulatorOps::tickClip(counter, +1, 1, -4, 4);
+    expectEqual(counter, -4, "bipolar overflow restarts at min");
+}
+
+CASE("tick_clip_bipolar_underflow_restarts_at_pos_lim") {
+    int counter = -4;
+    AccumulatorOps::tickClip(counter, -1, 1, -4, 4);
+    expectEqual(counter, 4, "bipolar descending restarts at max");
+}
+
+CASE("tick_clip_in_range_advances") {
+    int counter = 3;
+    AccumulatorOps::tickClip(counter, +1, 1, 0, 7);
+    expectEqual(counter, 4, "in-range advance, no restart");
+}
+
+CASE("tick_clip_underflow_restarts_at_max_when_direction_down") {
+    int counter = 1;
+    AccumulatorOps::tickClip(counter, -1, 3, 0, 7);
+    expectEqual(counter, 7, "underflow restarts at max");
+}
+
+CASE("extracted_clip_matches_notetrack_clip") {
+    Accumulator acc;
+    acc.setMinValue(0); acc.setMaxValue(7); acc.setStepValue(3);
+    acc.setOrder(Accumulator::Order::Clip);
+    acc.setDirection(Accumulator::Direction::Up);
+    acc.setEnabled(true);
+    acc.tick(); // first-tick delay
+    const int expected[6] = { 3, 6, 0, 3, 6, 0 };
+    int counter = 0;
+    for (int i = 0; i < 6; ++i) {
+        acc.tick();
+        AccumulatorOps::tickClip(counter, +1, 3, 0, 7);
+        expectEqual(int(acc.currentValue()), expected[i], "class clip sequence");
+        expectEqual(counter, expected[i], "free clip matches class");
+    }
+}
+
+CASE("accumulator_reversed_direction_keeps_freeze") {
+    expectEqual(int(Accumulator::reversed(Accumulator::Up)), int(Accumulator::Down), "up -> down");
+    expectEqual(int(Accumulator::reversed(Accumulator::Down)), int(Accumulator::Up), "down -> up");
+    expectEqual(int(Accumulator::reversed(Accumulator::Freeze)), int(Accumulator::Freeze), "freeze stays frozen");
+}
+
 // ---- Random ----
 
 CASE("tick_random_stays_in_range") {
@@ -176,6 +250,8 @@ CASE("freeze_direction_is_noop_for_all_ops") {
     expectEqual(counter, 3, "random noop");
     AccumulatorOps::tickRTZ(counter, 0, 1, 0, 7);
     expectEqual(counter, 3, "rtz noop");
+    AccumulatorOps::tickClip(counter, 0, 1, 0, 7);
+    expectEqual(counter, 3, "clip noop");
     int pendulumDir = 1;
     AccumulatorOps::tickPendulum(counter, pendulumDir, 0, 1, 0, 7);
     expectEqual(counter, 3, "pendulum noop");

@@ -44,6 +44,17 @@ void tickHold(int &counter, int direction, int magnitude, int min, int max) {
     // direction == 0 -> no-op
 }
 
+void tickClip(int &counter, int direction, int magnitude, int min, int max) {
+    if (direction == 0) return; // freeze
+    if (direction > 0) {
+        counter += magnitude;
+        if (counter > max) counter = min;   // ascending: restart at min
+    } else {
+        counter -= magnitude;
+        if (counter < min) counter = max;   // descending: restart at max
+    }
+}
+
 void tickRandom(int &counter, int direction, int min, int max) {
     if (direction == 0) return; // freeze
     static ::Random rng;

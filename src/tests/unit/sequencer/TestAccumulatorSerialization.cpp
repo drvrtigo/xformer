@@ -160,4 +160,83 @@ CASE("default_values_for_missing_data") {
     expectEqual(int(accumulator.stepValue()), int(defaultAccumulator.stepValue()), "stepValue should be default");
 }
 
+CASE("roundtrip_clip_preserves_neighbouring_fields") {
+    uint8_t buf[512];
+    std::memset(buf, 0, sizeof(buf));
+
+    Accumulator original;
+    original.setEnabled(true);          // bit 7: first to break if order overflows
+    original.setMode(Accumulator::Mode::Stage);
+    original.setPolarity(Accumulator::Polarity::Bipolar);
+    original.setDirection(Accumulator::Direction::Down);
+    original.setOrder(Accumulator::Order::Clip);
+    original.setTriggerMode(Accumulator::Retrigger); // adjacent to the new order bit
+    original.setMinValue(-3);
+    original.setMaxValue(9);
+    original.setStepValue(2);
+
+    MemoryWriter memoryWriter(buf, sizeof(buf));
+    VersionedSerializedWriter writer([&memoryWriter] (const void *data, size_t len) {
+        memoryWriter.write(data, len);
+    }, 33);
+    original.write(writer);
+
+    MemoryReader memoryReader(buf, sizeof(buf));
+    VersionedSerializedReader reader([&memoryReader] (void *data, size_t len) {
+        memoryReader.read(data, len);
+    }, 33);
+    Accumulator restored;
+    restored.read(reader);
+
+    expectEqual(int(restored.order()), int(Accumulator::Order::Clip), "order Clip");
+    expectTrue(restored.enabled(), "enabled survives Clip");
+    expectEqual(int(restored.mode()), int(Accumulator::Mode::Stage), "mode");
+    expectEqual(int(restored.polarity()), int(Accumulator::Polarity::Bipolar), "polarity");
+    expectEqual(int(restored.direction()), int(Accumulator::Direction::Down), "direction");
+    expectEqual(int(restored.triggerMode()), int(Accumulator::Retrigger), "trigger mode");
+}
+
+CASE("roundtrip_every_order") {
+    for (int order = 0; order <= int(Accumulator::Order::Clip); ++order) {
+        uint8_t buf[512];
+        std::memset(buf, 0, sizeof(buf));
+        Accumulator original;
+        original.setOrder(Accumulator::Order(order));
+
+        MemoryWriter memoryWriter(buf, sizeof(buf));
+        VersionedSerializedWriter writer([&memoryWriter] (const void *data, size_t len) {
+            memoryWriter.write(data, len);
+        }, 33);
+        original.write(writer);
+
+        MemoryReader memoryReader(buf, sizeof(buf));
+        VersionedSerializedReader reader([&memoryReader] (void *data, size_t len) {
+            memoryReader.read(data, len);
+        }, 33);
+        Accumulator restored;
+        restored.read(reader);
+        expectEqual(int(restored.order()), order, "order roundtrips");
+    }
+}
+
+CASE("legacy_orders_keep_original_encoding") {
+    // Orders 0-3 must serialize exactly as before: order in flags bits 5-6,
+    // new high bit (flags2 bit 3) clear. Offsets assume the writer emits raw
+    // bytes in write order: flags, min(2), max(2), step(1), current(2),
+    // pendulumDir(1), flags2 -> flags2 at index 9. Adjust if MemoryWriter differs.
+    for (int order = 0; order <= 3; ++order) {
+        uint8_t buf[512];
+        std::memset(buf, 0, sizeof(buf));
+        Accumulator acc;
+        acc.setOrder(Accumulator::Order(order));
+        MemoryWriter memoryWriter(buf, sizeof(buf));
+        VersionedSerializedWriter writer([&memoryWriter] (const void *data, size_t len) {
+            memoryWriter.write(data, len);
+        }, 33);
+        acc.write(writer);
+        expectEqual(int((buf[0] >> 5) & 0x03), order, "order bits unchanged");
+        expectEqual(int((buf[9] >> 3) & 0x01), 0, "high order bit clear for legacy orders");
+    }
+}
+
 } // UNIT_TEST("AccumulatorSerialization")

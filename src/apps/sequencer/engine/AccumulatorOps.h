@@ -21,6 +21,11 @@ void tickPendulum(int &counter, int &pendulumDir, int direction, int magnitude, 
 // Hold: apply direction*magnitude, clip at the active-direction limit.
 void tickHold(int &counter, int direction, int magnitude, int min, int max);
 
+// Clip: apply direction*magnitude; on overshoot restart at the edge the counter
+// started travelling from (min when ascending, max when descending). The
+// overshoot remainder is discarded. direction == 0 freezes.
+void tickClip(int &counter, int direction, int magnitude, int min, int max);
+
 // Random: uniform random in [min, max]. direction == 0 freezes.
 void tickRandom(int &counter, int direction, int min, int max);
 

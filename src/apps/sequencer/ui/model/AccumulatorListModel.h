@@ -72,7 +72,7 @@ public:
         case Direction:
             return 3; // Up, Down, Freeze
         case Order:
-            return 4; // Wrap, Pendulum, Random, Hold
+            return 5; // Wrap, Pendulum, Random, Hold, Clip
         case TriggerMode:
             return 3; // Step, Gate, Retrigger
         default:
@@ -172,6 +172,7 @@ private:
             case Accumulator::Order::Pendulum:  str("PEND"); break;
             case Accumulator::Order::Random:    str("RAND"); break;
             case Accumulator::Order::Hold:      str("HOLD"); break;
+            case Accumulator::Order::Clip:      str("CLIP"); break;
             }
             break;
         }

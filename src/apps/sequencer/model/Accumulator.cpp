@@ -47,6 +47,9 @@ void Accumulator::tick() const {
     case Hold:
         tickWithHold();
         break;
+    case Clip:
+        tickWithClip();
+        break;
     }
 }
 
@@ -91,10 +94,17 @@ void Accumulator::tickWithHold() const {
     _currentValue = int16_t(v);
 }
 
+void Accumulator::tickWithClip() const {
+    int dir = (_direction == Up) ? 1 : (_direction == Down) ? -1 : 0;
+    int v = _currentValue;
+    AccumulatorOps::tickClip(v, dir, _stepValue, _minValue, _maxValue);
+    _currentValue = int16_t(v);
+}
+
 void Accumulator::write(VersionedSerializedWriter &writer) const {
     // Write bitfield parameters as single byte
     uint8_t flags = (_mode << 0) | (_polarity << 2) |
-                    (_direction << 3) | (_order << 5) |
+                    (_direction << 3) | ((_order & 0x03) << 5) |
                     (_enabled << 7);
     writer.write(flags);
 
@@ -106,7 +116,8 @@ void Accumulator::write(VersionedSerializedWriter &writer) const {
     writer.write(_pendulumDirection);
 
     // Pack hasStarted and triggerMode into single byte
-    uint8_t flags2 = (_hasStarted ? 1 : 0) | (_triggerMode << 1);
+    uint8_t flags2 = (_hasStarted ? 1 : 0) | (_triggerMode << 1) |
+                     (((_order >> 2) & 0x01) << 3);
     writer.write(flags2);
 }
 
@@ -132,4 +143,5 @@ void Accumulator::read(VersionedSerializedReader &reader) {
     reader.read(flags2);
     _hasStarted = (flags2 & 0x01) != 0;
     _triggerMode = (flags2 >> 1) & 0x03;
+    _order = (_order & 0x03) | (((flags2 >> 3) & 0x01) << 2);
 }

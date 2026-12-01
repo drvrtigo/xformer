@@ -611,7 +611,7 @@ void NoteTrackEngine::triggerStep(uint32_t tick, uint32_t divisor) {
 
                 if (stepValue < 0) {
                     // Negative: flip direction and use absolute value
-                    Accumulator::Direction flipped = (savedDirection == Accumulator::Up) ? Accumulator::Down : Accumulator::Up;
+                    Accumulator::Direction flipped = Accumulator::reversed(savedDirection);
                     accumulator.setDirection(flipped);
                     accumulator.setStepValue(-stepValue);  // abs value
                 } else {
@@ -677,7 +677,7 @@ void NoteTrackEngine::triggerStep(uint32_t tick, uint32_t divisor) {
 
                         if (stepValue < 0) {
                             // Negative: flip direction and use absolute value
-                            Accumulator::Direction flipped = (savedDirection == Accumulator::Up) ? Accumulator::Down : Accumulator::Up;
+                            Accumulator::Direction flipped = Accumulator::reversed(savedDirection);
                             accumulator.setDirection(flipped);
                             accumulator.setStepValue(-stepValue);
                         } else {
@@ -732,7 +732,7 @@ void NoteTrackEngine::triggerStep(uint32_t tick, uint32_t divisor) {
 
                             if (stepValue < 0) {
                                 // Negative: flip direction and use absolute value
-                                Accumulator::Direction flipped = (savedDirection == Accumulator::Up) ? Accumulator::Down : Accumulator::Up;
+                                Accumulator::Direction flipped = Accumulator::reversed(savedDirection);
                                 accumulator.setDirection(flipped);
                                 accumulator.setStepValue(-stepValue);
                             } else {

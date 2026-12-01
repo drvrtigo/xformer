@@ -12,8 +12,18 @@ public:
     enum Mode { Stage, Track };
     enum Polarity { Unipolar, Bipolar };
     enum Direction { Up, Down, Freeze };
-    enum Order { Wrap, Pendulum, Random, Hold };
+    enum Order { Wrap, Pendulum, Random, Hold, Clip };
     enum TriggerMode { Step, Gate, Retrigger };
+
+    // Opposite travel sense, used for negative per-step overrides.
+    // Freeze stays Freeze.
+    static Direction reversed(Direction direction) {
+        switch (direction) {
+        case Up:   return Down;
+        case Down: return Up;
+        default:   return Freeze;
+        }
+    }
 
     enum RatchetTriggerMode {
         First,
@@ -56,11 +66,12 @@ private:
     void tickWithPendulum() const;
     void tickWithRandom() const;
     void tickWithHold() const;
+    void tickWithClip() const;
 
     uint8_t _mode : 2;
     uint8_t _polarity : 1;
     uint8_t _direction : 2;
-    uint8_t _order : 2;
+    uint8_t _order : 3;
     uint8_t _enabled : 1;
     uint8_t _ratchetTriggerMode : 3;
     uint8_t _triggerMode : 2;

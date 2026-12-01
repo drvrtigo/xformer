@@ -104,6 +104,33 @@ void TT2MiniTrackEngine::sampleInputs() {
 }
 
 // --- UI live-exec / trigger (host-scoped + engine-locked) ---
+TT2EvalResult TT2MiniTrackEngine::runLiveCommand(const TT2Command &cmd) {
+    _engine.lock();
+
+    TT2EvalResult result;
+
+    {
+        ScopedHost host(this);
+
+        auto &runtime = _miniTrack.runtime();
+        auto &program = _miniTrack.program(_activeScene);
+
+        // A live command is a separate evaluation transaction, so give it a
+        // fresh operation-budget counter just as the full TT2 engine does.
+        runtime.loopOps = 0;
+
+        result = evaluateCommand(
+            cmd,
+            runtime,
+            _output,
+            &program
+        );
+    }
+
+    _engine.unlock();
+
+    return result;
+}
 
 void TT2MiniTrackEngine::triggerScript(int scriptIndex) {
     if (scriptIndex < 0 || scriptIndex >= TT2ConfigMini::ScriptCount) {

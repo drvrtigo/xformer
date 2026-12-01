@@ -36,10 +36,17 @@ constexpr int kTextX = 16;
 constexpr int kHudX = 192;       // live-value HUD region (script text clamps to its left)
 constexpr int kHudColPitch = 8;
 constexpr int kHudColW = 6;
-// Trigger scripts get a function key each; metro/init are reached via [ ] nav.
+
+// The full Teletype exposes trigger scripts S1–S8. The first four are
+// selected by F-0…F-3; Shift and Page choose the upper script bank.
 constexpr int kTriggerScriptCount = 4;
 
-enum class ScriptContextAction { Save, Load, Last };
+enum class ScriptContextAction {
+    Save,
+    Load,
+    Last
+};
+
 static const ContextMenuModel::Item scriptContextItems[] = {
     { "SAVE Sc" },
     { "LOAD Sc" },
@@ -51,20 +58,34 @@ static const ContextMenuModel::Item scriptContextItems[] = {
 template<typename Program>
 void duplicateLineIn(Program &program, int scriptIndex, int selectedLine) {
     char lineBuffer[TT2_PRINT_LINE_MAX] = {};
-    tt2PrintCommand(program.scripts[scriptIndex].commands[selectedLine], lineBuffer, sizeof(lineBuffer));
+    tt2PrintCommand(
+        program.scripts[scriptIndex].commands[selectedLine],
+        lineBuffer,
+        sizeof(lineBuffer)
+    );
     insertScriptCommand(program, scriptIndex, selectedLine + 1, lineBuffer);
 }
 
 // Status-icon states (M/S/D/St) from the active program+runtime+output. Field
 // access is identical for Full and Mini; the page binds the matching union.
 template<typename Program, typename Runtime>
-void tt2LiveIconStates(const Program &program, const Runtime &runtime, const TT2OutputState &output,
-                       int metroScript, bool (&states)[4]) {
+void tt2LiveIconStates(
+    const Program &program,
+    const Runtime &runtime,
+    const TT2OutputState &output,
+    int metroScript,
+    bool (&states)[4]
+) {
     bool slewActive = false;
     for (int i = 0; i < TT2_OUTPUT_CV_COUNT; ++i) {
-        if (output.cv[i].remainingMs > 0) { slewActive = true; break; }
+        if (output.cv[i].remainingMs > 0) {
+            slewActive = true;
+            break;
+        }
     }
-    states[0] = runtime.variables.m_act && program.scripts[metroScript].length > 0;
+
+    states[0] = runtime.variables.m_act &&
+                program.scripts[metroScript].length > 0;
     states[1] = slewActive;
     states[2] = runtime.delay.count > 0;
     states[3] = runtime.stack.top > 0;
@@ -75,25 +96,34 @@ void clampTextToWidth(Canvas &canvas, char *text, int maxWidth) {
     if (!text || maxWidth <= 0) {
         return;
     }
+
     int length = static_cast<int>(std::strlen(text));
     while (length > 0 && canvas.textWidth(text) > maxWidth) {
         text[--length] = '\0';
     }
 }
 
-TeletypeScriptViewPage::TeletypeScriptViewPage(PageManager &manager, PageContext &context) :
+TeletypeScriptViewPage::TeletypeScriptViewPage(
+    PageManager &manager,
+    PageContext &context
+) :
     BasePage(manager, context) {
 }
 
 bool TeletypeScriptViewPage::isMini() const {
-    return _project.selectedTrack().trackMode() == Track::TrackMode::TeletypeMini;
+    return _project.selectedTrack().trackMode()
+        == Track::TrackMode::TeletypeMini;
 }
 
 // Active scene = engine pattern % SceneCount, matching TT2MiniTrackEngine's
 // own _activeScene derivation (read here from the track state, not the engine).
 int TeletypeScriptViewPage::activeScene() const {
-    if (!isMini()) return 0;
-    return _engine.selectedTrackEngine().pattern() % TT2ConfigMini::SceneCount;
+    if (!isMini()) {
+        return 0;
+    }
+
+    return _engine.selectedTrackEngine().pattern()
+        % TT2ConfigMini::SceneCount;
 }
 
 void TeletypeScriptViewPage::enter() {
@@ -107,7 +137,9 @@ void TeletypeScriptViewPage::enter() {
 
 void TeletypeScriptViewPage::draw(Canvas &canvas) {
     const Track::TrackMode mode = _project.selectedTrack().trackMode();
-    if (mode != Track::TrackMode::TeletypeV2 && mode != Track::TrackMode::TeletypeMini) {
+
+    if (mode != Track::TrackMode::TeletypeV2 &&
+        mode != Track::TrackMode::TeletypeMini) {
         close();
         return;
     }
@@ -128,9 +160,12 @@ void TeletypeScriptViewPage::draw(Canvas &canvas) {
     const int metroScript = tt2MetroScriptIndex(track);
     const int initScript = tt2InitScriptIndex(track);
     const int scriptIndex = _scriptIndex;
-    const uint8_t len = uint8_t(tt2ScriptLength(track, scriptIndex, scene));
+    const uint8_t len = uint8_t(
+        tt2ScriptLength(track, scriptIndex, scene)
+    );
 
     FixedStringBuilder<4> scriptLabel;
+
     if (_liveMode) {
         scriptLabel("L");
     } else if (scriptIndex == metroScript) {
@@ -140,32 +175,63 @@ void TeletypeScriptViewPage::draw(Canvas &canvas) {
     } else {
         scriptLabel("S%d", scriptIndex + 1);
     }
+
     canvas.setColor(Color::Medium);
+
     int scriptWidth = canvas.textWidth(scriptLabel);
     int scriptX = Width - 2 - scriptWidth;
     canvas.drawText(scriptX, 8, scriptLabel);
 
     if (isMini()) {
-        FixedStringBuilder<8> sceneLabel("S%d/%d", scene + 1, TT2ConfigMini::SceneCount);
+        FixedStringBuilder<8> sceneLabel(
+            "S%d/%d",
+            scene + 1,
+            TT2ConfigMini::SceneCount
+        );
+
         canvas.setColor(Color::Medium);
+
         int sceneX = scriptX - 8 - canvas.textWidth(sceneLabel);
         canvas.drawText(sceneX, 8, sceneLabel);
     }
 
     if (_liveMode) {
         bool states[4] = {};
+
         if (isMini()) {
-            auto &trackEngine = _engine.selectedTrackEngine().as<TT2MiniTrackEngine>();
-            tt2LiveIconStates(track.tt2MiniTrack().program(scene), track.tt2MiniTrack().runtime(),
-                              trackEngine.output(), metroScript, states);
+            auto &trackEngine =
+                _engine.selectedTrackEngine().as<TT2MiniTrackEngine>();
+
+            tt2LiveIconStates(
+                track.tt2MiniTrack().program(scene),
+                track.tt2MiniTrack().runtime(),
+                trackEngine.output(),
+                metroScript,
+                states
+            );
         } else {
-            auto &trackEngine = _engine.selectedTrackEngine().as<TT2TrackEngine>();
-            tt2LiveIconStates(track.tt2Track().program(), track.tt2Track().runtime(),
-                              trackEngine.output(), metroScript, states);
+            auto &trackEngine =
+                _engine.selectedTrackEngine().as<TT2TrackEngine>();
+
+            tt2LiveIconStates(
+                track.tt2Track().program(),
+                track.tt2Track().runtime(),
+                trackEngine.output(),
+                metroScript,
+                states
+            );
         }
+
         const int iconY = 8;
         int x = kLabelX;
-        const char *icons[] = { "M", "S", "D", "St" };
+
+        const char *icons[] = {
+            "M",
+            "S",
+            "D",
+            "St"
+        };
+
         for (int i = 0; i < 4; ++i) {
             canvas.setColor(states[i] ? Color::Bright : Color::Low);
             canvas.drawText(x, iconY, icons[i]);
@@ -174,6 +240,7 @@ void TeletypeScriptViewPage::draw(Canvas &canvas) {
     }
 
     const int maxTextWidth = kHudX - 2 - kTextX;
+
     for (int i = 0; i < kLineCount; ++i) {
         int y = kRowStartY + i * kRowStepY;
         char lineText[TT2_PRINT_LINE_MAX] = {};
@@ -181,67 +248,124 @@ void TeletypeScriptViewPage::draw(Canvas &canvas) {
         if (_liveMode) {
             if (i == 4) {
                 if (_hasLiveResult) {
-                    std::snprintf(lineText, sizeof(lineText), "%d", _liveResult);
+                    std::snprintf(
+                        lineText,
+                        sizeof(lineText),
+                        "%d",
+                        _liveResult
+                    );
                 }
-            } else if (i == 3 && _historyCount > 0 && _historyHead >= 0) {
-                std::strncpy(lineText, _history[_historyHead], sizeof(lineText) - 1);
+            } else if (i == 3 &&
+                       _historyCount > 0 &&
+                       _historyHead >= 0) {
+                std::strncpy(
+                    lineText,
+                    _history[_historyHead],
+                    sizeof(lineText) - 1
+                );
                 lineText[sizeof(lineText) - 1] = '\0';
             } else {
                 lineText[0] = '\0';
             }
         } else if (i < len) {
-            tt2PrintCommand(*tt2ScriptCommand(track, scriptIndex, i, scene), lineText, sizeof(lineText));
+            tt2PrintCommand(
+                *tt2ScriptCommand(track, scriptIndex, i, scene),
+                lineText,
+                sizeof(lineText)
+            );
         }
 
         if (_liveMode) {
-            if (i == 3 && _historyCount > 0 && _historyHead >= 0) {
+            if (i == 3 &&
+                _historyCount > 0 &&
+                _historyHead >= 0) {
                 canvas.setColor(Color::Low);
             } else {
                 canvas.setColor(Color::Medium);
             }
-        } else if (i < len && tt2ScriptCommand(track, scriptIndex, i, scene)->commented) {
+        } else if (i < len &&
+                   tt2ScriptCommand(
+                       track,
+                       scriptIndex,
+                       i,
+                       scene
+                   )->commented) {
             canvas.setColor(Color::Low);
         } else {
-            canvas.setColor(i == _selectedLine ? Color::Bright : Color::Medium);
+            canvas.setColor(
+                i == _selectedLine
+                    ? Color::Bright
+                    : Color::Medium
+            );
         }
+
         if (!_liveMode) {
             FixedStringBuilder<4> lineLabel("%d", i + 1);
             canvas.drawText(kLabelX, y + 4, lineLabel);
         }
+
         int textY = y + 4;
-        if (_liveMode && i == 3 && _historyCount > 0 && _historyHead >= 0) {
+
+        if (_liveMode &&
+            i == 3 &&
+            _historyCount > 0 &&
+            _historyHead >= 0) {
             textY -= 4;
         }
+
         clampTextToWidth(canvas, lineText, maxTextWidth);
         canvas.drawText(kTextX, textY, lineText);
     }
 
     char editText[TT2_PRINT_LINE_MAX] = {};
     std::snprintf(editText, sizeof(editText), "> %s", _editBuffer);
+
     canvas.setColor(Color::Bright);
+
     const int maxEditWidth = Width - 2 - kLabelX;
     clampTextToWidth(canvas, editText, maxEditWidth);
     canvas.drawText(kLabelX, kEditLineY + 4, editText);
 
     int prefixWidth = canvas.textWidth("> ");
     int cursorOffset = 0;
+
     for (int i = 0; i < _cursor; ++i) {
-        const char str[2] = { _editBuffer[i] == '\0' ? ' ' : _editBuffer[i], '\0' };
+        const char str[2] = {
+            _editBuffer[i] == '\0' ? ' ' : _editBuffer[i],
+            '\0'
+        };
+
         cursorOffset += canvas.textWidth(str);
     }
-    const char cursorChar = _editBuffer[_cursor] == '\0' ? ' ' : _editBuffer[_cursor];
-    const char cursorStr[2] = { cursorChar, '\0' };
+
+    const char cursorChar =
+        _editBuffer[_cursor] == '\0' ? ' ' : _editBuffer[_cursor];
+
+    const char cursorStr[2] = {
+        cursorChar,
+        '\0'
+    };
+
     int cursorWidth = canvas.textWidth(cursorStr);
+
     if (cursorWidth <= 0) {
         cursorWidth = canvas.textWidth(" ");
     }
+
     int cursorX = kLabelX + prefixWidth + cursorOffset;
     int cursorY = kEditLineY;
     const int maxCursorX = Width - 2;
+
     if (os::ticks() % os::time::ms(800) < os::time::ms(400) &&
         cursorX + cursorWidth <= maxCursorX) {
         canvas.setColor(Color::Medium);
-        canvas.fillRect(cursorX, cursorY, cursorWidth - 1, kRowStepY - 1);
+        canvas.fillRect(
+            cursorX,
+            cursorY,
+            cursorWidth - 1,
+            kRowStepY - 1
+        );
+
         canvas.setBlendMode(BlendMode::Sub);
         canvas.setColor(Color::Bright);
         canvas.drawText(cursorX, kEditLineY, cursorStr);
@@ -252,16 +376,28 @@ void TeletypeScriptViewPage::draw(Canvas &canvas) {
 }
 
 // Bipolar value bar: raw 0..16383, 8192 = center. Frame + inner level fill.
-void TeletypeScriptViewPage::drawBipolarBar(Canvas &canvas, int x, int y, int w, int h, int raw, Color fill, Color outline) {
+void TeletypeScriptViewPage::drawBipolarBar(
+    Canvas &canvas,
+    int x,
+    int y,
+    int w,
+    int h,
+    int raw,
+    Color fill,
+    Color outline
+) {
     canvas.setColor(outline);
     canvas.drawRect(x, y, w, h);
+
     int val = raw - 8192;
     int mag = val < 0 ? -val : val;
     int half = (h - 2) / 2;
     int bar = clamp(mag * half / 8192, 0, half);
     int cy = y + h / 2;
+
     if (bar > 0) {
         canvas.setColor(fill);
+
         if (val >= 0) {
             canvas.fillRect(x + 1, cy - bar, w - 2, bar);
         } else {
@@ -270,64 +406,156 @@ void TeletypeScriptViewPage::drawBipolarBar(Canvas &canvas, int x, int y, int w,
     }
 }
 
-// Live-value HUD: CV(8) bars + TR(8) gate squares + TI(8, 2 rows) input squares
-// + IN/PARAM/BUS bars. Activity readout only — no routing assignment (deferred).
+// Live-value HUD: CV(8) bars + TR(8) gate squares + TI(8, 2 rows) input
+// squares + IN/PARAM/BUS bars. Activity readout only.
 void TeletypeScriptViewPage::drawHud(Canvas &canvas) {
     Track &track = _project.selectedTrack();
+
     const int triggerCount = tt2TriggerInputCount(track);
     const TT2OutputState *outputPtr = nullptr;
-    int inVal = 0, paramVal = 0;
-    bool inputStates[8] = {};
-    if (isMini()) {
-        auto &trackEngine = _engine.selectedTrackEngine().as<TT2MiniTrackEngine>();
-        outputPtr = &trackEngine.output();
-        const auto &runtime = track.tt2MiniTrack().runtime();
-        inVal = runtime.variables.in; paramVal = runtime.variables.param;
-        for (int i = 0; i < triggerCount && i < 8; ++i) inputStates[i] = trackEngine.inputState(i);
-    } else {
-        auto &trackEngine = _engine.selectedTrackEngine().as<TT2TrackEngine>();
-        outputPtr = &trackEngine.output();
-        const auto &runtime = track.tt2Track().runtime();
-        inVal = runtime.variables.in; paramVal = runtime.variables.param;
-        for (int i = 0; i < triggerCount && i < 8; ++i) inputStates[i] = trackEngine.inputState(i);
-    }
-    const TT2OutputState &output = *outputPtr;
 
-    // CV row: 8 bipolar bars (live value).
-    for (int i = 0; i < 8; ++i) {
-        int x = kHudX + i * kHudColPitch;
-        int raw = clamp(int(output.cv[i].currentQ >> 8), 0, 16383);
-        drawBipolarBar(canvas, x, 12, kHudColW, 15, raw, Color::MediumBright, Color::Low);
-    }
-    // TR row: 8 gate squares (frame + inner surface lit when high).
-    for (int i = 0; i < 8; ++i) {
-        int x = kHudX + i * kHudColPitch;
-        canvas.setColor(Color::Low);
-        canvas.drawRect(x, 30, kHudColW, kHudColW);
-        if (output.tr[i].level != 0) {
-            canvas.setColor(Color::Bright);
-            canvas.fillRect(x + 1, 31, kHudColW - 2, kHudColW - 2);
+    int inVal = 0;
+    int paramVal = 0;
+
+    bool inputStates[8] = {};
+
+    if (isMini()) {
+        auto &trackEngine =
+            _engine.selectedTrackEngine().as<TT2MiniTrackEngine>();
+
+        outputPtr = &trackEngine.output();
+
+        const auto &runtime = track.tt2MiniTrack().runtime();
+
+        inVal = runtime.variables.in;
+        paramVal = runtime.variables.param;
+
+        for (int i = 0; i < triggerCount && i < 8; ++i) {
+            inputStates[i] = trackEngine.inputState(i);
+        }
+    } else {
+        auto &trackEngine =
+            _engine.selectedTrackEngine().as<TT2TrackEngine>();
+
+        outputPtr = &trackEngine.output();
+
+        const auto &runtime = track.tt2Track().runtime();
+
+        inVal = runtime.variables.in;
+        paramVal = runtime.variables.param;
+
+        for (int i = 0; i < triggerCount && i < 8; ++i) {
+            inputStates[i] = trackEngine.inputState(i);
         }
     }
-    // TI: 8 trigger-input squares as 2 rows (1-4 top, 5-8 bottom) under columns
-    // 0-3, brought up so the dashboard stays clear of the IN/PARAM/BUS bars.
+
+    const TT2OutputState &output = *outputPtr;
+
+    // CV row: eight bipolar bars.
+    for (int i = 0; i < 8; ++i) {
+        int x = kHudX + i * kHudColPitch;
+        int raw = clamp(
+            int(output.cv[i].currentQ >> 8),
+            0,
+            16383
+        );
+
+        drawBipolarBar(
+            canvas,
+            x,
+            12,
+            kHudColW,
+            15,
+            raw,
+            Color::MediumBright,
+            Color::Low
+        );
+    }
+
+    // TR row: eight gate squares.
+    for (int i = 0; i < 8; ++i) {
+        int x = kHudX + i * kHudColPitch;
+
+        canvas.setColor(Color::Low);
+        canvas.drawRect(x, 30, kHudColW, kHudColW);
+
+        if (output.tr[i].level != 0) {
+            canvas.setColor(Color::Bright);
+            canvas.fillRect(
+                x + 1,
+                31,
+                kHudColW - 2,
+                kHudColW - 2
+            );
+        }
+    }
+
+    // TI: trigger input state squares.
     for (int i = 0; i < triggerCount; ++i) {
         int x = kHudX + (i % 4) * kHudColPitch;
         int y = 38 + (i / 4) * 7;
+
         canvas.setColor(Color::Low);
         canvas.drawRect(x, y, kHudColW, kHudColW);
+
         if (inputStates[i]) {
             canvas.setColor(Color::Bright);
-            canvas.fillRect(x + 1, y + 1, kHudColW - 2, kHudColW - 2);
+            canvas.fillRect(
+                x + 1,
+                y + 1,
+                kHudColW - 2,
+                kHudColW - 2
+            );
         }
     }
-    // IN / PARAM (bright) + BUS x4 (dim); last BUS edge flush with the top row.
-    drawBipolarBar(canvas, 225, 38, 4, 13, clamp(inVal, 0, 16383), Color::MediumBright, Color::Low);
-    drawBipolarBar(canvas, 230, 38, 4, 13, clamp(paramVal, 0, 16383), Color::MediumBright, Color::Low);
-    static const int kBusX[4] = { 235, 240, 245, 250 };
+
+    // IN / PARAM, followed by four BUS values.
+    drawBipolarBar(
+        canvas,
+        225,
+        38,
+        4,
+        13,
+        clamp(inVal, 0, 16383),
+        Color::MediumBright,
+        Color::Low
+    );
+
+    drawBipolarBar(
+        canvas,
+        230,
+        38,
+        4,
+        13,
+        clamp(paramVal, 0, 16383),
+        Color::MediumBright,
+        Color::Low
+    );
+
+    static const int kBusX[4] = {
+        235,
+        240,
+        245,
+        250
+    };
+
     for (int i = 0; i < 4; ++i) {
-        int raw = clamp(int((_engine.busCv(i) + 5.f) / 10.f * 16383.f), 0, 16383);
-        drawBipolarBar(canvas, kBusX[i], 38, 4, 13, raw, Color::MediumLow, Color::Low);
+        int raw = clamp(
+            int((_engine.busCv(i) + 5.f) / 10.f * 16383.f),
+            0,
+            16383
+        );
+
+        drawBipolarBar(
+            canvas,
+            kBusX[i],
+            38,
+            4,
+            13,
+            raw,
+            Color::MediumLow,
+            Color::Low
+        );
     }
 }
 
@@ -335,61 +563,63 @@ void TeletypeScriptViewPage::updateLeds(Leds &leds) {
     const bool shift = globalKeyState()[Key::Shift];
     const bool page = globalKeyState()[Key::Page];
 
-    // Default mode: Character input + control keys
-    // Steps 0-12: Character input (green)
+    // Default mode: character input + control keys.
     for (int i = 0; i < 13; ++i) {
         leds.set(MatrixMap::fromStep(i), false, true);
     }
-    // Step 13: Backspace (red - destructive)
+
+    // Step 13: Backspace.
     leds.set(MatrixMap::fromStep(13), true, false);
-    // Step 14: Space (yellow - control)
+
+    // Step 14: Space.
     leds.set(MatrixMap::fromStep(14), true, true);
-    // Step 15: Commit+Advance (yellow - action)
+
+    // Step 15: Commit + advance.
     leds.set(MatrixMap::fromStep(15), true, true);
 
-    // Show script indicator on function keys if in script edit mode
+    // Show script indicator on function keys in script-edit mode.
     if (!_liveMode) {
         LedPainter::drawSelectedSequenceSection(leds, 0);
     }
 
-    // Shift mode: Symbol/command input
+    // Shift mode: symbol/command input.
     if (shift && !page) {
-        // Steps 0-7: Symbols (+/-, *//, =!, etc.)
         for (int i = 0; i < 8; ++i) {
             leds.set(MatrixMap::fromStep(i), true, true);
         }
-        // Steps 8-15: Commands (CV, TR., PARAM, etc.)
+
         for (int i = 8; i < 16; ++i) {
             leds.set(MatrixMap::fromStep(i), false, true);
         }
     }
 
-    // Override with Page mode actions (using unmask/mask pattern)
+    // Page mode: clipboard/edit actions.
     if (page && !shift) {
-        // Page mode: Clipboard/edit actions on steps 8-12 (no Comment; TT2 drops comments)
         const bool pageStepRed[8] = {
-            true,   // Step 8: Copy (yellow)
-            false,  // Step 9: Paste (green)
-            true,   // Step 10: Duplicate (yellow)
-            true,   // Step 11: Comment (red)
-            true,   // Step 12: Delete (red)
-            false,  // Step 13
-            false,  // Step 14
-            false   // Step 15
+            true,   // Step 8: Copy.
+            false,  // Step 9: Paste.
+            true,   // Step 10: Duplicate.
+            true,   // Step 11: Comment.
+            true,   // Step 12: Delete.
+            false,
+            false,
+            false
         };
+
         const bool pageStepGreen[8] = {
-            true,           // Step 8: Copy (yellow)
-            _hasClipboard,  // Step 9: Paste (green if valid)
-            true,           // Step 10: Duplicate (yellow)
-            false,          // Step 11: unused
-            false,          // Step 12: Delete (red)
-            false,          // Step 13
-            false,          // Step 14
-            false           // Step 15
+            true,           // Step 8: Copy.
+            _hasClipboard,  // Step 9: Paste.
+            true,           // Step 10: Duplicate.
+            false,
+            false,
+            false,
+            false,
+            false
         };
 
         for (int i = 0; i < 8; ++i) {
             int index = MatrixMap::fromStep(i + 8);
+
             leds.unmask(index);
             leds.set(index, pageStepRed[i], pageStepGreen[i]);
             leds.mask(index);
@@ -401,16 +631,19 @@ void TeletypeScriptViewPage::setLiveMode(bool enabled) {
     _liveMode = enabled;
     _hasLiveResult = false;
     _historyCursor = -1;
+
     if (!_liveMode) {
         loadEditBuffer(_selectedLine);
     }
 }
 
 void TeletypeScriptViewPage::keyPress(KeyPressEvent &event) {
-    // Input can arrive at this (pushed) page before draw() closes it on a mode
-    // change; bail before any tt2 deref on a non-TT2 track.
+    // Input can arrive at this pushed page before draw() closes it on a mode
+    // change; bail before any TT2 dereference on a non-TT2 track.
     const Track::TrackMode mode = _project.selectedTrack().trackMode();
-    if (mode != Track::TrackMode::TeletypeV2 && mode != Track::TrackMode::TeletypeMini) {
+
+    if (mode != Track::TrackMode::TeletypeV2 &&
+        mode != Track::TrackMode::TeletypeMini) {
         return;
     }
 
@@ -450,52 +683,70 @@ void TeletypeScriptViewPage::keyPress(KeyPressEvent &event) {
                 event.consume();
             }
         } else if (key.isFunction()) {
-            int fn = key.function();
-            if (key.shiftModifier()) {          // shift+page+F1..F4 -> fire S5..S8
-                if (fn >= 0 && fn < kTriggerScriptCount &&
+            const int fn = key.function();
+
+            // Page + Shift + F-0…F-3 fires the upper full-TT2 trigger-script
+            // bank. Do not allow F-4 into this bank: F-4 is the Pattern View
+            // function key.
+            if (key.shiftModifier()) {
+                if (fn >= 0 &&
+                    fn < kTriggerScriptCount &&
                     _engine.selectedTrackEngine().trackMode() == mode) {
-                    _engine.selectedTrackEngine().triggerScript(4 + fn);  // engine bounds-checks
+                    _engine.selectedTrackEngine().triggerScript(4 + fn);
                 }
+
                 event.consume();
-            } else if (fn == 4) {               // page+F5 -> live/pattern
-                if (_liveMode) {
-                    setLiveMode(false);
-                } else {
-                    _manager.push(&_manager.pages().teletypePatternView);
-                }
+            } else if (fn == 4) {
+                // Page + F-4 always opens Pattern View. Pattern View itself
+                // validates whether the selected TT track type is supported.
+                _manager.push(&_manager.pages().teletypePatternView);
                 event.consume();
             }
         }
+
         return;
     }
 
     if (key.isFunction()) {
-        int fn = key.function();
-        if (key.shiftModifier()) {              // shift+F1..F4 -> fire S1..S4
-            if (fn >= 0 && fn < kTriggerScriptCount) {
-                // Guard against race condition - engine may not be rebuilt yet
-                if (_engine.selectedTrackEngine().trackMode() != mode) {
-                    event.consume();
-                    return;
-                }
-                _engine.selectedTrackEngine().triggerScript(fn);  // engine bounds-checks
-                event.consume();
-                return;
+        const int fn = key.function();
+
+        if (key.shiftModifier()) {
+            // Shift + F-0…F-3 fires S1…S4.
+            if (fn >= 0 &&
+                fn < kTriggerScriptCount &&
+                _engine.selectedTrackEngine().trackMode() == mode) {
+                _engine.selectedTrackEngine().triggerScript(fn);
             }
-        }
-        if (fn >= 0 && fn < 4) {                // F1..F4 cycle Sn <-> S(n+4)
-            setScriptIndex(_scriptIndex == fn ? 4 + fn : fn);  // setScriptIndex clamps to ScriptCount
+
             event.consume();
             return;
         }
-        if (fn == 4) {                          // F5: Metro; cycle to Init when it exists (Full)
-            const int metro = tt2MetroScriptIndex(_project.selectedTrack());
-            const int init = tt2InitScriptIndex(_project.selectedTrack());
+
+        if (fn >= 0 && fn < 4) {
+            // F-0…F-3 cycle Sn <-> S(n+4).
+            setScriptIndex(_scriptIndex == fn ? 4 + fn : fn);
+            event.consume();
+            return;
+        }
+
+        if (fn == 4) {
+            // F-4: Metro; cycle to Init where the full configuration has one.
+            const int metro =
+                tt2MetroScriptIndex(_project.selectedTrack());
+
+            const int init =
+                tt2InitScriptIndex(_project.selectedTrack());
+
             if (init >= 0) {
-                setScriptIndex(_scriptIndex == metro ? init : metro);
+                setScriptIndex(
+                    _scriptIndex == metro
+                        ? init
+                        : metro
+                );
             } else {
                 setScriptIndex(metro);
             }
+
             event.consume();
             return;
         }
@@ -513,6 +764,7 @@ void TeletypeScriptViewPage::keyPress(KeyPressEvent &event) {
         } else {
             backspace();
         }
+
         event.consume();
         return;
     }
@@ -523,6 +775,7 @@ void TeletypeScriptViewPage::keyPress(KeyPressEvent &event) {
         } else {
             insertChar(' ');
         }
+
         event.consume();
         return;
     }
@@ -533,6 +786,7 @@ void TeletypeScriptViewPage::keyPress(KeyPressEvent &event) {
         } else {
             loadEditBuffer(_selectedLine);
         }
+
         event.consume();
         return;
     }
@@ -540,25 +794,32 @@ void TeletypeScriptViewPage::keyPress(KeyPressEvent &event) {
 
 void TeletypeScriptViewPage::encoder(EncoderEvent &event) {
     const Track::TrackMode mode = _project.selectedTrack().trackMode();
-    if (mode != Track::TrackMode::TeletypeV2 && mode != Track::TrackMode::TeletypeMini) {
+
+    if (mode != Track::TrackMode::TeletypeV2 &&
+        mode != Track::TrackMode::TeletypeMini) {
         return;
     }
+
     if (globalKeyState()[Key::Shift]) {
         int next = _selectedLine + event.value();
+
         if (next < 0) {
             next = 0;
         } else if (next >= kLineCount) {
             next = kLineCount - 1;
         }
+
         if (next != _selectedLine) {
             loadEditBuffer(next);
         }
     } else {
         int steps = std::abs(event.value());
+
         if (steps == 0) {
             event.consume();
             return;
         }
+
         if (event.value() > 0) {
             for (int i = 0; i < steps; ++i) {
                 moveCursorRight();
@@ -569,6 +830,7 @@ void TeletypeScriptViewPage::encoder(EncoderEvent &event) {
             }
         }
     }
+
     event.consume();
 }
 
@@ -577,68 +839,79 @@ void TeletypeScriptViewPage::handleStepKey(int step, bool shift) {
         return;
     }
 
-    // Handle special duplication functions for steps 14, 15, 16 (docs: 14, 15, 16)
+    // Special editing controls for Steps 14, 15, and 16.
     if (!shift && step >= 13 && step <= 15) {
         switch (step) {
-            case 13: // Step 14 in docs - backspace
-                backspace();
-                return;
-            case 14: // Step 15 in docs - insert space
-                insertChar(' ');
-                return;
-            case 15: // Step 16 in docs - commit and advance
-                commitLineAndAdvance();
-                return;
+        case 13:
+            backspace();
+            return;
+        case 14:
+            insertChar(' ');
+            return;
+        case 15:
+            commitLineAndAdvance();
+            return;
         }
     }
 
     if (shift) {
-        // Define 2-symbol rotation for steps 0-15 (Steps 1-16 in documentation)
         static const char *const kShiftMap[16][2] = {
-            {"+", "-"},           // Step 0: +, -
-            {"*", "/"},           // Step 1: *, /
-            {"=", "!"},           // Step 2: =, !
-            {"<", ">"},           // Step 3: <, >
-            {"%", "^"},           // Step 4: %, ^
-            {"&", "|"},           // Step 5: &, |
-            {"$", "@"},           // Step 6: $, @
-            {"?", ";"},           // Step 7: ?, ;
-            {"CV", "CV.SLEW"},    // Step 8: CV, CV.SLEW
-            {"TR.", "TR.TIME"},   // Step 9: TR., TR.TIME
-            {"PARAM", "SCL"},     // Step 10: PARAM, SCL
-            {"P.NEXT", "P.HERE"}, // Step 11: P.NEXT, P.HERE
-            {"ELIF", "OTHER"},    // Step 12: ELIF, OTHER
-            {"RRAND", "RND.P"},   // Step 13: RRAND, RND.P
-            {"DRUNK", "WRAP"},    // Step 14: DRUNK, WRAP
-            {"M.ACT", "M.RESET"}  // Step 15: M.ACT, M.RESET
-        };
-        static const int kShiftCount[16] = {
-            2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2
+            { "+", "-" },
+            { "*", "/" },
+            { "=", "!" },
+            { "<", ">" },
+            { "%", "^" },
+            { "&", "|" },
+            { "$", "@" },
+            { "?", ";" },
+            { "CV", "CV.SLEW" },
+            { "TR.", "TR.TIME" },
+            { "PARAM", "SCL" },
+            { "P.NEXT", "P.HERE" },
+            { "ELIF", "OTHER" },
+            { "RRAND", "RND.P" },
+            { "DRUNK", "WRAP" },
+            { "M.ACT", "M.RESET" }
         };
 
-        // Enable rotation for all steps 0-15 (Steps 1-16 in documentation)
+        static const int kShiftCount[16] = {
+            2, 2, 2, 2,
+            2, 2, 2, 2,
+            2, 2, 2, 2,
+            2, 2, 2, 2
+        };
+
         const uint32_t now = os::ticks();
-        const bool canCycle = (_lastStepKey == step && _lastKeyShift &&
-                               (now - _lastKeyTime) < os::time::ms(700));
+
+        const bool canCycle =
+            _lastStepKey == step &&
+            _lastKeyShift &&
+            now - _lastKeyTime < os::time::ms(700);
 
         int index = 0;
+
         if (canCycle) {
             index = (_lastKeyIndex + 1) % kShiftCount[step];
             removeLastInsert(_lastInsertLength);
         }
 
         const char *token = kShiftMap[step][index];
+
         if (!token) {
             return;
         }
+
         const bool addSpace = std::strlen(token) > 1;
+
         insertText(token, addSpace);
 
         _lastStepKey = step;
         _lastKeyIndex = index;
         _lastKeyTime = now;
         _lastKeyShift = true;
-        _lastInsertLength = int(std::strlen(token) + (addSpace ? 1 : 0));
+        _lastInsertLength =
+            int(std::strlen(token) + (addSpace ? 1 : 0));
+
         return;
     }
 
@@ -660,31 +933,43 @@ void TeletypeScriptViewPage::handleStepKey(int step, bool shift) {
         { "TR.P", "PARAM", "ELIF" },
         { "M.ACT", "P.NEXT", "BUS" }
     };
+
     static const int kBaseCount[16] = {
-        3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3
+        3, 3, 3, 3,
+        3, 3, 3, 3,
+        3, 3, 3, 3,
+        3, 3, 3, 3
     };
 
     const uint32_t now = os::ticks();
-    const bool canCycle = (_lastStepKey == step && !_lastKeyShift &&
-                           (now - _lastKeyTime) < os::time::ms(700));
+
+    const bool canCycle =
+        _lastStepKey == step &&
+        !_lastKeyShift &&
+        now - _lastKeyTime < os::time::ms(700);
 
     int index = 0;
+
     if (canCycle) {
         index = (_lastKeyIndex + 1) % kBaseCount[step];
         removeLastInsert(_lastInsertLength);
     }
 
     const char *token = kBaseMap[step][index];
+
     if (!token) {
         return;
     }
+
     const bool addSpace = std::strlen(token) > 1;
+
     insertText(token, addSpace);
 
     _lastStepKey = step;
     _lastKeyIndex = index;
     _lastKeyTime = now;
-    _lastInsertLength = int(std::strlen(token) + (addSpace ? 1 : 0));
+    _lastInsertLength =
+        int(std::strlen(token) + (addSpace ? 1 : 0));
     _lastKeyShift = false;
 }
 
@@ -695,18 +980,39 @@ void TeletypeScriptViewPage::loadEditBuffer(int line) {
 
     const int scriptIndex = _scriptIndex;
     const int scene = activeScene();
-    const uint8_t len = uint8_t(tt2ScriptLength(_project.selectedTrack(), scriptIndex, scene));
+
+    const uint8_t len = uint8_t(
+        tt2ScriptLength(
+            _project.selectedTrack(),
+            scriptIndex,
+            scene
+        )
+    );
+
     if (_selectedLine < len) {
-        tt2PrintCommand(*tt2ScriptCommand(_project.selectedTrack(), scriptIndex, _selectedLine, scene), _editBuffer, EditBufferSize);
+        tt2PrintCommand(
+            *tt2ScriptCommand(
+                _project.selectedTrack(),
+                scriptIndex,
+                _selectedLine,
+                scene
+            ),
+            _editBuffer,
+            EditBufferSize
+        );
+
         _cursor = int(std::strlen(_editBuffer));
     }
 }
 
 void TeletypeScriptViewPage::setScriptIndex(int scriptIndex) {
-    if (scriptIndex < 0 || scriptIndex >= tt2ScriptCount(_project.selectedTrack())) {
+    if (scriptIndex < 0 ||
+        scriptIndex >= tt2ScriptCount(_project.selectedTrack())) {
         return;
     }
+
     _liveMode = false;
+
     if (_scriptIndex != scriptIndex) {
         _scriptIndex = scriptIndex;
         _undoOp = UndoOp::None;
@@ -714,20 +1020,38 @@ void TeletypeScriptViewPage::setScriptIndex(int scriptIndex) {
     }
 }
 
-void TeletypeScriptViewPage::insertText(const char *text, bool addSpace) {
+void TeletypeScriptViewPage::insertText(
+    const char *text,
+    bool addSpace
+) {
     if (!text) {
         return;
     }
+
     const int len = int(std::strlen(_editBuffer));
-    const int insertLen = int(std::strlen(text)) + (addSpace ? 1 : 0);
+    const int insertLen =
+        int(std::strlen(text)) + (addSpace ? 1 : 0);
+
     if (len + insertLen >= EditBufferSize) {
         return;
     }
-    std::memmove(_editBuffer + _cursor + insertLen, _editBuffer + _cursor, len - _cursor + 1);
-    std::memcpy(_editBuffer + _cursor, text, std::strlen(text));
+
+    std::memmove(
+        _editBuffer + _cursor + insertLen,
+        _editBuffer + _cursor,
+        len - _cursor + 1
+    );
+
+    std::memcpy(
+        _editBuffer + _cursor,
+        text,
+        std::strlen(text)
+    );
+
     if (addSpace) {
         _editBuffer[_cursor + std::strlen(text)] = ' ';
     }
+
     _cursor += insertLen;
 }
 
@@ -735,18 +1059,32 @@ void TeletypeScriptViewPage::removeLastInsert(int count) {
     if (count <= 0 || _cursor < count) {
         return;
     }
-    int len = int(std::strlen(_editBuffer));
-    int start = _cursor - count;
-    std::memmove(_editBuffer + start, _editBuffer + _cursor, len - _cursor + 1);
+
+    const int len = int(std::strlen(_editBuffer));
+    const int start = _cursor - count;
+
+    std::memmove(
+        _editBuffer + start,
+        _editBuffer + _cursor,
+        len - _cursor + 1
+    );
+
     _cursor = start;
 }
 
 void TeletypeScriptViewPage::insertChar(char c) {
     int len = int(std::strlen(_editBuffer));
+
     if (len >= EditBufferSize - 1) {
         return;
     }
-    std::memmove(_editBuffer + _cursor + 1, _editBuffer + _cursor, len - _cursor + 1);
+
+    std::memmove(
+        _editBuffer + _cursor + 1,
+        _editBuffer + _cursor,
+        len - _cursor + 1
+    );
+
     _editBuffer[_cursor] = c;
     _cursor += 1;
 }
@@ -755,9 +1093,16 @@ void TeletypeScriptViewPage::backspace() {
     if (_cursor <= 0) {
         return;
     }
+
     int len = int(std::strlen(_editBuffer));
+
     _cursor -= 1;
-    std::memmove(_editBuffer + _cursor, _editBuffer + _cursor + 1, len - _cursor);
+
+    std::memmove(
+        _editBuffer + _cursor,
+        _editBuffer + _cursor + 1,
+        len - _cursor
+    );
 }
 
 void TeletypeScriptViewPage::moveCursorLeft() {
@@ -780,7 +1125,13 @@ void TeletypeScriptViewPage::commitLine() {
 
     tele_command_t parsed = {};
     char errorMsg[TELE_ERROR_MSG_LENGTH] = {};
-    tele_error_t error = parse(_editBuffer, &parsed, errorMsg);
+
+    tele_error_t error = parse(
+        _editBuffer,
+        &parsed,
+        errorMsg
+    );
+
     if (error != E_OK) {
         pushHistory(_editBuffer);
         showMessage(tele_error(error));
@@ -790,48 +1141,88 @@ void TeletypeScriptViewPage::commitLine() {
     pushHistory(_editBuffer);
 
     if (_liveMode) {
-        // Live command-line eval is Full-only (v1); Mini has no runLiveCommand.
-        if (isMini()) {
-            showMessage("NOT IN MINI");
-            return;
-        }
-        // Guard against race condition - engine may not be rebuilt yet
-        if (_engine.selectedTrackEngine().trackMode() != Track::TrackMode::TeletypeV2) {
+        // The selected engine may briefly lag the track-model change. Do not cast
+        // until its concrete mode is confirmed.
+        const Track::TrackMode mode = _project.selectedTrack().trackMode();
+
+        if (_engine.selectedTrackEngine().trackMode() != mode) {
             showMessage("ENGINE NOT READY");
             return;
         }
+
         TT2Command lowered = {};
+
         if (!lowerCommand(parsed, lowered)) {
             showMessage("TOO LONG");
             return;
         }
-        auto &trackEngine = _engine.selectedTrackEngine().as<TT2TrackEngine>();
-        TT2EvalResult result = trackEngine.runLiveCommand(lowered);
+
+
+        TT2EvalResult result;
+
+        if (mode == Track::TrackMode::TeletypeMini) {
+            auto &trackEngine =
+                _engine.selectedTrackEngine().as<TT2MiniTrackEngine>();
+
+            result = trackEngine.runLiveCommand(lowered);
+        } else {
+            auto &trackEngine =
+                _engine.selectedTrackEngine().as<TT2TrackEngine>();
+
+            result = trackEngine.runLiveCommand(lowered);
+        }
+
         _hasLiveResult = result.stackSize > 0;
+
         if (_hasLiveResult) {
             _liveResult = result.value;
         }
+
         return;
     }
 
     Track &track = _project.selectedTrack();
     const int scene = activeScene();
-    TT2Script &script = tt2Script(track, _scriptIndex, scene);
+
+    TT2Script &script =
+        tt2Script(track, _scriptIndex, scene);
+
     _undoOp = UndoOp::Overwrite;
     _undoLine = _selectedLine;
     _undoLength = script.length;
     _undoCommand = script.commands[_selectedLine];
+
     _engine.lock();
-    if (isMini()) setScriptCommand(track.tt2MiniTrack().program(scene), _scriptIndex, _selectedLine, _editBuffer);
-    else setScriptCommand(track.tt2Track().program(), _scriptIndex, _selectedLine, _editBuffer);
+
+    if (isMini()) {
+        setScriptCommand(
+            track.tt2MiniTrack().program(scene),
+            _scriptIndex,
+            _selectedLine,
+            _editBuffer
+        );
+    } else {
+        setScriptCommand(
+            track.tt2Track().program(),
+            _scriptIndex,
+            _selectedLine,
+            _editBuffer
+        );
+    }
+
     _engine.unlock();
-    // Commit succeeded; no UI message per current workflow.
 }
 
 void TeletypeScriptViewPage::copyLine() {
-    std::strncpy(_clipboard, _editBuffer, EditBufferSize - 1);
+    std::strncpy(
+        _clipboard,
+        _editBuffer,
+        EditBufferSize - 1
+    );
+
     _clipboard[EditBufferSize - 1] = '\0';
     _hasClipboard = true;
+
     showMessage("Line copied");
 }
 
@@ -839,6 +1230,7 @@ void TeletypeScriptViewPage::pasteLine() {
     if (!_hasClipboard) {
         return;
     }
+
     setEditBuffer(_clipboard);
     showMessage("Line pasted");
 }
@@ -847,18 +1239,37 @@ void TeletypeScriptViewPage::duplicateLine() {
     if (_liveMode) {
         return;
     }
+
     Track &track = _project.selectedTrack();
     const int scene = activeScene();
-    if (_selectedLine >= tt2Script(track, _scriptIndex, scene).length) {
+
+    if (_selectedLine >=
+        tt2Script(track, _scriptIndex, scene).length) {
         return;
     }
+
     _engine.lock();
-    if (isMini()) duplicateLineIn(track.tt2MiniTrack().program(scene), _scriptIndex, _selectedLine);
-    else duplicateLineIn(track.tt2Track().program(), _scriptIndex, _selectedLine);
+
+    if (isMini()) {
+        duplicateLineIn(
+            track.tt2MiniTrack().program(scene),
+            _scriptIndex,
+            _selectedLine
+        );
+    } else {
+        duplicateLineIn(
+            track.tt2Track().program(),
+            _scriptIndex,
+            _selectedLine
+        );
+    }
+
     if (_selectedLine < kLineCount - 1) {
         _selectedLine += 1;
     }
+
     _engine.unlock();
+
     loadEditBuffer(_selectedLine);
 }
 
@@ -866,13 +1277,22 @@ void TeletypeScriptViewPage::commentLine() {
     if (_liveMode) {
         return;
     }
-    TT2Script &script = tt2Script(_project.selectedTrack(), _scriptIndex, activeScene());
+
+    TT2Script &script = tt2Script(
+        _project.selectedTrack(),
+        _scriptIndex,
+        activeScene()
+    );
+
     if (_selectedLine >= script.length) {
         return;
     }
+
     _engine.lock();
-    uint8_t &c = script.commands[_selectedLine].commented;
-    c = c ? 0 : 1;
+
+    uint8_t &commented = script.commands[_selectedLine].commented;
+    commented = commented ? 0 : 1;
+
     _engine.unlock();
 }
 
@@ -880,23 +1300,49 @@ void TeletypeScriptViewPage::deleteLine() {
     if (_liveMode) {
         return;
     }
+
     Track &track = _project.selectedTrack();
     const int scene = activeScene();
-    TT2Script &script = tt2Script(track, _scriptIndex, scene);
+
+    TT2Script &script =
+        tt2Script(track, _scriptIndex, scene);
+
     if (_selectedLine < script.length) {
         char lineBuffer[TT2_PRINT_LINE_MAX] = {};
-        tt2PrintCommand(script.commands[_selectedLine], lineBuffer, sizeof(lineBuffer));
+
+        tt2PrintCommand(
+            script.commands[_selectedLine],
+            lineBuffer,
+            sizeof(lineBuffer)
+        );
+
         setEditBuffer(lineBuffer);
         copyLine();
+
         _undoOp = UndoOp::Delete;
         _undoLine = _selectedLine;
         _undoLength = script.length;
         _undoCommand = script.commands[_selectedLine];
     }
+
     _engine.lock();
-    if (isMini()) deleteScriptCommand(track.tt2MiniTrack().program(scene), _scriptIndex, _selectedLine);
-    else deleteScriptCommand(track.tt2Track().program(), _scriptIndex, _selectedLine);
+
+    if (isMini()) {
+        deleteScriptCommand(
+            track.tt2MiniTrack().program(scene),
+            _scriptIndex,
+            _selectedLine
+        );
+    } else {
+        deleteScriptCommand(
+            track.tt2Track().program(),
+            _scriptIndex,
+            _selectedLine
+        );
+    }
+
     _engine.unlock();
+
     loadEditBuffer(_selectedLine);
     showMessage("Line deleted");
 }
@@ -905,20 +1351,34 @@ void TeletypeScriptViewPage::undo() {
     if (_undoOp == UndoOp::None || _liveMode) {
         return;
     }
-    TT2Script &script = tt2Script(_project.selectedTrack(), _scriptIndex, activeScene());
+
+    TT2Script &script = tt2Script(
+        _project.selectedTrack(),
+        _scriptIndex,
+        activeScene()
+    );
+
     _engine.lock();
+
     if (_undoOp == UndoOp::Overwrite) {
         script.commands[_undoLine] = _undoCommand;
-    } else {  // Delete: re-insert the removed line, shifting the rest down
-        for (int i = _undoLength - 1; i > _undoLine; --i) {
+    } else {
+        for (int i = _undoLength - 1;
+             i > _undoLine;
+             --i) {
             script.commands[i] = script.commands[i - 1];
         }
+
         script.commands[_undoLine] = _undoCommand;
     }
+
     script.length = _undoLength;
+
     _engine.unlock();
+
     _undoOp = UndoOp::None;
     _selectedLine = _undoLine;
+
     loadEditBuffer(_undoLine);
     showMessage("Undo");
 }
@@ -927,12 +1387,23 @@ void TeletypeScriptViewPage::pushHistory(const char *line) {
     if (!line || line[0] == '\0') {
         return;
     }
-    _historyHead = (_historyHead + 1) % HistorySize;
-    std::strncpy(_history[_historyHead], line, EditBufferSize - 1);
+
+    _historyHead = (
+        _historyHead - 1 + HistorySize
+    ) % HistorySize;
+
+    std::strncpy(
+        _history[_historyHead],
+        line,
+        EditBufferSize - 1
+    );
+
     _history[_historyHead][EditBufferSize - 1] = '\0';
+
     if (_historyCount < HistorySize) {
         _historyCount += 1;
     }
+
     _historyCursor = -1;
 }
 
@@ -940,18 +1411,29 @@ void TeletypeScriptViewPage::recallHistory(int direction) {
     if (_historyCount == 0) {
         return;
     }
-    const int oldest = (_historyHead - (_historyCount - 1) + HistorySize) % HistorySize;
+
+    const int newest = _historyHead;
+
+    const int oldest = (
+        _historyHead + _historyCount - 1
+    ) % HistorySize;
+
     if (_historyCursor < 0) {
-        _historyCursor = _historyHead;
+        _historyCursor = newest;
     } else if (direction < 0) {
         if (_historyCursor != oldest) {
-            _historyCursor = (_historyCursor - 1 + HistorySize) % HistorySize;
+            _historyCursor = (
+                _historyCursor + 1
+            ) % HistorySize;
         }
     } else if (direction > 0) {
-        if (_historyCursor != _historyHead) {
-            _historyCursor = (_historyCursor + 1) % HistorySize;
+        if (_historyCursor != newest) {
+            _historyCursor = (
+                _historyCursor - 1 + HistorySize
+            ) % HistorySize;
         }
     }
+
     setEditBuffer(_history[_historyCursor]);
 }
 
@@ -961,72 +1443,101 @@ void TeletypeScriptViewPage::setEditBuffer(const char *text) {
         _cursor = 0;
         return;
     }
-    std::strncpy(_editBuffer, text, EditBufferSize - 1);
+
+    std::strncpy(
+        _editBuffer,
+        text,
+        EditBufferSize - 1
+    );
+
     _editBuffer[EditBufferSize - 1] = '\0';
     _cursor = int(std::strlen(_editBuffer));
 }
 
 void TeletypeScriptViewPage::keyboard(KeyboardEvent &event) {
     const Track::TrackMode mode = _project.selectedTrack().trackMode();
-    if (mode != Track::TrackMode::TeletypeV2 && mode != Track::TrackMode::TeletypeMini) {
+
+    if (mode != Track::TrackMode::TeletypeV2 &&
+        mode != Track::TrackMode::TeletypeMini) {
         return;
     }
-    const int metroScript = tt2MetroScriptIndex(_project.selectedTrack());
-    const int initScript = tt2InitScriptIndex(_project.selectedTrack());
+
+    const int metroScript =
+        tt2MetroScriptIndex(_project.selectedTrack());
+
+    const int initScript =
+        tt2InitScriptIndex(_project.selectedTrack());
 
     const uint8_t keycode = event.keycode();
 
-    // F1-F8: fire S1-S8; F9: fire Metro (engine verbs bounds-check the index)
+    // F1-F8: fire S1-S8. F9: fire Metro. F10: fire Init.
     if (!event.ctrl() && !event.alt() && !event.shift()) {
-        if (keycode >= KeyboardEvent::KeyF1 && keycode <= KeyboardEvent::KeyF8) {
-            const int scriptIdx = keycode - KeyboardEvent::KeyF1;  // F1 → 0, F2 → 1, ...
+        if (keycode >= KeyboardEvent::KeyF1 &&
+            keycode <= KeyboardEvent::KeyF8) {
+            const int scriptIdx =
+                keycode - KeyboardEvent::KeyF1;
+
             if (_engine.selectedTrackEngine().trackMode() == mode) {
                 _engine.selectedTrackEngine().triggerScript(scriptIdx);
             }
+
             event.consume();
             return;
         }
+
         if (keycode == KeyboardEvent::KeyF9) {
             if (_engine.selectedTrackEngine().trackMode() == mode) {
                 _engine.selectedTrackEngine().triggerScript(metroScript);
             }
+
             event.consume();
             return;
         }
+
         if (keycode == KeyboardEvent::KeyF10) {
-            if (initScript >= 0 && _engine.selectedTrackEngine().trackMode() == mode) {
+            if (initScript >= 0 &&
+                _engine.selectedTrackEngine().trackMode() == mode) {
                 _engine.selectedTrackEngine().triggerScript(initScript);
             }
+
             event.consume();
             return;
         }
     }
 
-    // Alt+F1-F8: edit S1-S8; Alt+F9: Metro; Alt+F10: Init
+    // Alt+F1-F8: edit S1-S8. Alt+F9: Metro. Alt+F10: Init.
     if (event.alt() && !event.ctrl() && !event.shift()) {
-        // Alt + track key (Q-I) selects the track; plain Q-I types in the editor.
         int track = KeyboardManager::hidKeycodeToTrack(keycode);
+
         if (track >= 0) {
             _project.setSelectedTrackIndex(track);
             event.consume();
             return;
         }
-        if (keycode >= KeyboardEvent::KeyF1 && keycode <= KeyboardEvent::KeyF8) {
-            setScriptIndex(keycode - KeyboardEvent::KeyF1);  // clamps to ScriptCount
+
+        if (keycode >= KeyboardEvent::KeyF1 &&
+            keycode <= KeyboardEvent::KeyF8) {
+            setScriptIndex(keycode - KeyboardEvent::KeyF1);
             event.consume();
             return;
         }
+
         if (keycode == KeyboardEvent::KeyF9) {
             setScriptIndex(metroScript);
             event.consume();
             return;
         }
+
         if (keycode == KeyboardEvent::KeyF10) {
-            if (initScript >= 0) setScriptIndex(initScript);
+            if (initScript >= 0) {
+                setScriptIndex(initScript);
+            }
+
             event.consume();
             return;
         }
-        if (keycode == 0x38) {  // HID_SLASH — toggle line comment
+
+        if (keycode == 0x38) {
             commentLine();
             event.consume();
             return;
@@ -1034,262 +1545,378 @@ void TeletypeScriptViewPage::keyboard(KeyboardEvent &event) {
     }
 
     if (event.ctrl()) {
-        // Ctrl+F1-F8: mute/unmute trigger script; Ctrl+F9: stop/start metro
-        if (keycode >= KeyboardEvent::KeyF1 && keycode <= KeyboardEvent::KeyF8) {
+        // Ctrl+F1-F8: mute trigger script. Ctrl+F9: toggle Metro.
+        if (keycode >= KeyboardEvent::KeyF1 &&
+            keycode <= KeyboardEvent::KeyF8) {
             if (_engine.selectedTrackEngine().trackMode() == mode) {
-                _engine.selectedTrackEngine().toggleScriptMute(keycode - KeyboardEvent::KeyF1);
+                _engine.selectedTrackEngine().toggleScriptMute(
+                    keycode - KeyboardEvent::KeyF1
+                );
             }
+
             event.consume();
             return;
         }
+
         if (keycode == KeyboardEvent::KeyF9) {
             if (_engine.selectedTrackEngine().trackMode() == mode) {
                 _engine.selectedTrackEngine().toggleMetroActive();
             }
+
             event.consume();
             return;
         }
-        // Ctrl+shortcuts
+
         switch (keycode) {
         case KeyboardEvent::KeyHome:
             _cursor = 0;
             event.consume();
             return;
+
         case KeyboardEvent::KeyEnd:
             _cursor = int(std::strlen(_editBuffer));
             event.consume();
             return;
-        case 0x06: // C
+
+        case 0x06:
             copyLine();
             event.consume();
             return;
-        case 0x19: // V
+
+        case 0x19:
             pasteLine();
             event.consume();
             return;
-        case 0x1B: // X
+
+        case 0x1B:
             copyLine();
             _editBuffer[0] = '\0';
             _cursor = 0;
             event.consume();
             return;
-        case 0x1D: // Z
+
+        case 0x1D:
             undo();
             event.consume();
             return;
+
         default:
             return;
         }
     }
 
-    // Special keys
     if (keycode == KeyboardEvent::KeyEnter) {
         if (event.shift()) {
-            // Shift+Enter: commit then insert blank line
             commitLine();
-            if (!_liveMode && _selectedLine < kLineCount - 1) {
+
+            if (!_liveMode &&
+                _selectedLine < kLineCount - 1) {
                 _selectedLine += 1;
                 loadEditBuffer(_selectedLine);
             }
         } else {
             commitLineAndAdvance();
         }
+
         event.consume();
         return;
     }
-    if (keycode == KeyboardEvent::KeyBackspace || keycode == KeyboardEvent::KeyDelete) {
+
+    if (keycode == KeyboardEvent::KeyBackspace ||
+        keycode == KeyboardEvent::KeyDelete) {
         if (keycode == KeyboardEvent::KeyDelete) {
-            // Delete: remove character after cursor
             int len = int(std::strlen(_editBuffer));
+
             if (_cursor < len) {
-                std::memmove(_editBuffer + _cursor, _editBuffer + _cursor + 1, len - _cursor);
+                std::memmove(
+                    _editBuffer + _cursor,
+                    _editBuffer + _cursor + 1,
+                    len - _cursor
+                );
             }
         } else {
             backspace();
         }
+
         event.consume();
         return;
     }
+
     if (keycode == KeyboardEvent::KeyLeft) {
         moveCursorLeft();
         event.consume();
         return;
     }
+
     if (keycode == KeyboardEvent::KeyRight) {
         moveCursorRight();
         event.consume();
         return;
     }
+
     if (keycode == KeyboardEvent::KeyUp) {
         if (event.shift() || _liveMode) {
             recallHistory(-1);
         } else if (_selectedLine > 0) {
             loadEditBuffer(_selectedLine - 1);
         }
+
         event.consume();
         return;
     }
+
     if (keycode == KeyboardEvent::KeyDown) {
         if (event.shift() || _liveMode) {
             recallHistory(1);
         } else if (_selectedLine < kLineCount - 1) {
             loadEditBuffer(_selectedLine + 1);
         }
+
         event.consume();
         return;
     }
+
     if (keycode == KeyboardEvent::KeyEscape) {
-        // Escape: clear edit buffer
         _editBuffer[0] = '\0';
         _cursor = 0;
+
         event.consume();
         return;
     }
+
     if (keycode == KeyboardEvent::KeyTab) {
-        // Tab opens the script context menu (SAVE Sc / LOAD Sc).
         contextShow();
         event.consume();
         return;
     }
-    // [ and ] navigate scripts (matching hardware Teletype behavior)
+
     if (event.ch() == '[') {
         if (_scriptIndex > 0) {
             setScriptIndex(_scriptIndex - 1);
         }
+
         event.consume();
         return;
     }
+
     if (event.ch() == ']') {
-        if (_scriptIndex < tt2ScriptCount(_project.selectedTrack()) - 1) {
+        if (_scriptIndex <
+            tt2ScriptCount(_project.selectedTrack()) - 1) {
             setScriptIndex(_scriptIndex + 1);
         }
+
         event.consume();
         return;
     }
+
     if (keycode == KeyboardEvent::KeyHome) {
         _cursor = 0;
         event.consume();
         return;
     }
+
     if (keycode == KeyboardEvent::KeyEnd) {
         _cursor = int(std::strlen(_editBuffer));
         event.consume();
         return;
     }
 
-    // Printable character — convert letters to uppercase since the Teletype
-    // parser only accepts uppercase tokens (CV, TR, etc.)
     char ch = event.ch();
+
     if (ch != 0) {
         if (ch >= 'a' && ch <= 'z') {
             ch = ch - 'a' + 'A';
         }
+
         insertChar(ch);
         event.consume();
     }
 
-    // Forward unconsumed events (including modifier-only combos like Shift+Alt)
-    // to BasePage for context menu detection.
     BasePage::keyboard(event);
 }
 
 void TeletypeScriptViewPage::commitLineAndAdvance() {
     commitLine();
+
     if (_liveMode) {
         _editBuffer[0] = '\0';
         _cursor = 0;
         return;
     }
-    // Move to the next line if possible
+
     if (_selectedLine < kLineCount - 1) {
         loadEditBuffer(_selectedLine + 1);
     }
 }
 
 void TeletypeScriptViewPage::contextShow(bool doubleClick) {
-    showContextMenu(ContextMenu(
-        scriptContextItems,
-        int(ScriptContextAction::Last),
-        [&] (int index) { contextAction(index); },
-        [&] (int index) { return contextActionEnabled(index); },
-        doubleClick
-    ));
+    showContextMenu(
+        ContextMenu(
+            scriptContextItems,
+            int(ScriptContextAction::Last),
+            [&] (int index) {
+                contextAction(index);
+            },
+            [&] (int index) {
+                return contextActionEnabled(index);
+            },
+            doubleClick
+        )
+    );
 }
 
 void TeletypeScriptViewPage::contextAction(int index) {
     switch (ScriptContextAction(index)) {
-    case ScriptContextAction::Save: saveScript(); break;
-    case ScriptContextAction::Load: loadScript(); break;
-    case ScriptContextAction::Last: break;
+    case ScriptContextAction::Save:
+        saveScript();
+        break;
+
+    case ScriptContextAction::Load:
+        loadScript();
+        break;
+
+    case ScriptContextAction::Last:
+        break;
     }
 }
 
 bool TeletypeScriptViewPage::contextActionEnabled(int index) const {
     (void)index;
-    // SD script save/load uses the Full single-program file format; Mini (v1) has
-    // no scene-aware writer, so block it before any tt2Track() deref.
-    if (isMini()) return false;
+
+    // SD save/load uses the full single-program file format. Mini has no
+    // scene-aware writer, so block it before any tt2Track() dereference.
+    if (isMini()) {
+        return false;
+    }
+
     return FileManager::volumeMounted();
 }
 
 void TeletypeScriptViewPage::saveScript() {
-    _manager.pages().fileSelect.show("SAVE TT2 SCRIPT", FileType::TeletypeV2Script, 0, true, [this] (bool result, int slot) {
-        if (result) {
-            if (FileManager::slotUsed(FileType::TeletypeV2Script, slot)) {
-                _manager.pages().confirmation.show("ARE YOU SURE?", [this, slot] (bool result) {
-                    if (result) saveScriptToSlot(slot);
-                });
+    _manager.pages().fileSelect.show(
+        "SAVE TT2 SCRIPT",
+        FileType::TeletypeV2Script,
+        0,
+        true,
+        [this] (bool result, int slot) {
+            if (!result) {
+                return;
+            }
+
+            if (FileManager::slotUsed(
+                    FileType::TeletypeV2Script,
+                    slot
+                )) {
+                _manager.pages().confirmation.show(
+                    "ARE YOU SURE?",
+                    [this, slot] (bool confirmed) {
+                        if (confirmed) {
+                            saveScriptToSlot(slot);
+                        }
+                    }
+                );
             } else {
                 saveScriptToSlot(slot);
             }
         }
-    });
+    );
 }
 
 void TeletypeScriptViewPage::loadScript() {
-    _manager.pages().fileSelect.show("LOAD TT2 SCRIPT", FileType::TeletypeV2Script, 0, false, [this] (bool result, int slot) {
-        if (result) {
-            _manager.pages().confirmation.show("ARE YOU SURE?", [this, slot] (bool result) {
-                if (result) loadScriptFromSlot(slot);
-            });
+    _manager.pages().fileSelect.show(
+        "LOAD TT2 SCRIPT",
+        FileType::TeletypeV2Script,
+        0,
+        false,
+        [this] (bool result, int slot) {
+            if (!result) {
+                return;
+            }
+
+            _manager.pages().confirmation.show(
+                "ARE YOU SURE?",
+                [this, slot] (bool confirmed) {
+                    if (confirmed) {
+                        loadScriptFromSlot(slot);
+                    }
+                }
+            );
         }
-    });
+    );
 }
 
 void TeletypeScriptViewPage::saveScriptToSlot(int slot) {
-    int idx = _scriptIndex;
+    const int index = _scriptIndex;
+
     _engine.suspend();
-    _manager.pages().busy.show("SAVING TT2 SCRIPT ...");
-    FileManager::task([this, slot, idx] () {
-        return FileManager::writeTt2Script(_project.selectedTrack().tt2Track(), idx, nullptr, slot);
-    }, [this] (fs::Error result) {
-        if (result == fs::OK) {
-            showMessage("TT2 SCRIPT SAVED");
-        } else {
-            showMessage(FixedStringBuilder<32>("FAILED (%s)", fs::errorToString(result)));
+
+    _manager.pages().busy.show(
+        "SAVING TT2 SCRIPT ..."
+    );
+
+    FileManager::task(
+        [this, slot, index] () {
+            return FileManager::writeTt2Script(
+                _project.selectedTrack().tt2Track(),
+                index,
+                nullptr,
+                slot
+            );
+        },
+        [this] (fs::Error result) {
+            if (result == fs::OK) {
+                showMessage("TT2 SCRIPT SAVED");
+            } else {
+                showMessage(
+                    FixedStringBuilder<32>(
+                        "FAILED (%s)",
+                        fs::errorToString(result)
+                    )
+                );
+            }
+
+            _manager.pages().busy.close();
+            _engine.resume();
         }
-        _manager.pages().busy.close();
-        _engine.resume();
-    });
+    );
 }
 
 void TeletypeScriptViewPage::loadScriptFromSlot(int slot) {
-    int idx = _scriptIndex;
+    const int index = _scriptIndex;
+
     _engine.suspend();
-    _manager.pages().busy.show("LOADING TT2 SCRIPT ...");
-    FileManager::task([this, slot, idx] () {
-        return FileManager::readTt2Script(_project.selectedTrack().tt2Track(), idx, slot);
-    }, [this] (fs::Error result) {
-        if (result == fs::OK) {
-            _selectedLine = 0;
-            _cursor = 0;
-            _editBuffer[0] = '\0';
-            _undoOp = UndoOp::None;
-            showMessage("TT2 SCRIPT LOADED");
-        } else {
-            showMessage(FixedStringBuilder<32>("FAILED (%s)", fs::errorToString(result)));
+
+    _manager.pages().busy.show(
+        "LOADING TT2 SCRIPT ..."
+    );
+
+    FileManager::task(
+        [this, slot, index] () {
+            return FileManager::readTt2Script(
+                _project.selectedTrack().tt2Track(),
+                index,
+                slot
+            );
+        },
+        [this] (fs::Error result) {
+            if (result == fs::OK) {
+                _selectedLine = 0;
+                _cursor = 0;
+                _editBuffer[0] = '\0';
+                _undoOp = UndoOp::None;
+
+                showMessage("TT2 SCRIPT LOADED");
+            } else {
+                showMessage(
+                    FixedStringBuilder<32>(
+                        "FAILED (%s)",
+                        fs::errorToString(result)
+                    )
+                );
+            }
+
+            _manager.pages().busy.close();
+            _engine.resume();
         }
-        _manager.pages().busy.close();
-        _engine.resume();
-    });
+    );
 }

@@ -391,7 +391,8 @@ void Engine::togglePlay(bool shift) {
     } else {
         // start/stop
         if (clockRunning()) {
-            clockReset();
+            //clockReset();
+            clockStop();
         } else {
             clockStart();
         }

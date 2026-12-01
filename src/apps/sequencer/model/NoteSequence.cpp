@@ -203,7 +203,11 @@ void NoteSequence::Step::setLayerValue(Layer layer, int value) {
     }
 }
 
-void NoteSequence::Step::clear() {
+// Note: The following commented-out code is kept for reference
+// It has been replaced by an implementation using bit manipulation to set default values for the step data,
+// as there were issues with the previous implementation not correctly initializing all fields, seen in Note Tracks specifically.
+
+/* void NoteSequence::Step::clear() {
     _data0.raw = 0;
     _data1.raw = 1;
     setGate(false);
@@ -220,6 +224,44 @@ void NoteSequence::Step::clear() {
     setNoteVariationProbability(NoteVariationProbability::Max);
     setCondition(Types::Condition::Off);
     setAccumulatorTrigger(false); // Added this line
+} */
+
+void NoteSequence::Step::clear() {
+    _data0.raw = 0;
+    _data1.raw = 0;
+
+    // _data0 layout:
+    // bit 0: gate
+    // bit 1: slide
+    // bits 2-4: gate probability = 7
+    // bits 5-7: length = 3
+    // bits 8-11: length variation range = semantic 0 → raw 7
+    // bits 12-14: length variation probability = 7
+    // bits 15-21: note = semantic 0 → raw 63
+    // bits 22-28: note variation range = semantic 0 → raw 63
+    // bits 29-31: note variation probability = 7
+    _data0.raw =
+        (uint32_t(GateProbability::Max) << 2) |
+        (uint32_t(Length::Max / 2) << 5) |
+        (uint32_t(7) << 8) |
+        (uint32_t(LengthVariationProbability::Max) << 12) |
+        (uint32_t(63) << 15) |
+        (uint32_t(63) << 22) |
+        (uint32_t(NoteVariationProbability::Max) << 29);
+
+    // _data1 layout:
+    // bits 0-1: retrigger = 0
+    // bits 2-4: retrigger probability = 7
+    // bits 5-8: gate offset = semantic 0 → raw 7
+    // bits 9-15: condition = Off / 0
+    // bits 16-19: accumulator = off / 0
+    // bits 20-22: pulse count = 0
+    // bits 23-24: gate mode = All / 0
+    // bits 25-27: harmony role override = UseSequence / 0
+    // bits 28-30: inversion override = UseSequence / 0
+    _data1.raw =
+        (uint32_t(RetriggerProbability::Max) << 2) |
+        (uint32_t(7) << 5);
 }
 
 void NoteSequence::Step::write(VersionedSerializedWriter &writer) const {

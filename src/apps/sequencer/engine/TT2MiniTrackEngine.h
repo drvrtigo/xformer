@@ -116,6 +116,10 @@ public:
         return ::runScript(_miniTrack.program(_activeScene), _miniTrack.runtime(), _output, scriptIndex);
     }
 
+    // Execute one parsed command immediately against the active scene's
+    // program and the Mini runtime/output state.
+    TT2EvalResult runLiveCommand(const TT2Command &cmd);
+
     // Cross-track entry: install self as host, run 1-based script index.
     TT2EvalError triggerScriptFromHost(int16_t oneBased) {
         int idx = oneBased - 1;

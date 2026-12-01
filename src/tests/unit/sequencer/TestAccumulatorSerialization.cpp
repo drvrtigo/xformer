@@ -220,23 +220,50 @@ CASE("roundtrip_every_order") {
 }
 
 CASE("legacy_orders_keep_original_encoding") {
-    // Orders 0-3 must serialize exactly as before: order in flags bits 5-6,
-    // new high bit (flags2 bit 3) clear. Offsets assume the writer emits raw
-    // bytes in write order: flags, min(2), max(2), step(1), current(2),
-    // pendulumDir(1), flags2 -> flags2 at index 9. Adjust if MemoryWriter differs.
-    for (int order = 0; order <= 3; ++order) {
-        uint8_t buf[512];
-        std::memset(buf, 0, sizeof(buf));
+    // Layout-independent: serialize with different orders and diff the bytes.
+    //  - Orders 1..3 vs Wrap(0) must differ in exactly one byte (the flags byte),
+    //    by exactly order << 5, i.e. the original 2-bit field at bits 5-6.
+    //  - Clip (4) vs Wrap(0) must differ in exactly one byte, by exactly 0x08
+    //    (the new high-order bit in the second flags byte); the original field
+    //    and every other byte stay untouched.
+    auto encode = [] (Accumulator::Order order, uint8_t *buf) {
+        std::memset(buf, 0, 512);
         Accumulator acc;
-        acc.setOrder(Accumulator::Order(order));
-        MemoryWriter memoryWriter(buf, sizeof(buf));
+        acc.setOrder(order);
+        MemoryWriter memoryWriter(buf, 512);
         VersionedSerializedWriter writer([&memoryWriter] (const void *data, size_t len) {
             memoryWriter.write(data, len);
         }, 33);
         acc.write(writer);
-        expectEqual(int((buf[0] >> 5) & 0x03), order, "order bits unchanged");
-        expectEqual(int((buf[9] >> 3) & 0x01), 0, "high order bit clear for legacy orders");
+    };
+    auto diff = [] (const uint8_t *a, const uint8_t *b, int &count, int &xorValue) {
+        count = 0;
+        xorValue = 0;
+        for (int i = 0; i < 512; ++i) {
+            if (a[i] != b[i]) {
+                ++count;
+                xorValue = a[i] ^ b[i];
+            }
+        }
+    };
+
+    uint8_t base[512];
+    uint8_t other[512];
+    encode(Accumulator::Order(0), base);
+
+    for (int order = 1; order <= 3; ++order) {
+        encode(Accumulator::Order(order), other);
+        int count = 0, xorValue = 0;
+        diff(base, other, count, xorValue);
+        expectEqual(count, 1, "legacy order changes exactly one byte");
+        expectEqual(xorValue, order << 5, "legacy order uses bits 5-6 of the flags byte");
     }
+
+    encode(Accumulator::Order::Clip, other);
+    int count = 0, xorValue = 0;
+    diff(base, other, count, xorValue);
+    expectEqual(count, 1, "Clip changes exactly one byte vs Wrap");
+    expectEqual(xorValue, 0x08, "Clip is stored only as bit 3 of the second flags byte");
 }
 
 } // UNIT_TEST("AccumulatorSerialization")
